@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:http/http.dart' as http;
 import '../../config/api_config.dart';
 
@@ -20,10 +22,13 @@ class FormPeminjamanScreen extends StatefulWidget {
 class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
   final _formKey = GlobalKey<FormState>();
 
+  static const int _maksJenisAlat = 5;
+
   final TextEditingController _cNip = TextEditingController();
   final TextEditingController _cNama = TextEditingController();
   final TextEditingController _cKeperluan = TextEditingController();
   final TextEditingController _cCatatan = TextEditingController();
+  final TextEditingController _cCaptcha = TextEditingController();
 
   final List<String> _opsiDivisi = const [
     'Tim Liputan News',
@@ -49,6 +54,12 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
   Map<String, String> _serverErrors = {};
   String? _errorUmum;
 
+  // State CAPTCHA matematika SVG dari /public/captcha
+  String _captchaToken = '';
+  Uint8List? _captchaSvgBytes;
+  bool _isCaptchaLoading = false;
+  String? _captchaFetchError;
+
   @override
   void initState() {
     super.initState();
@@ -72,6 +83,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     if (_daftarBarang.isEmpty) {
       _ambilDaftarBarang();
     }
+    _ambilCaptcha();
   }
 
   @override
@@ -80,6 +92,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     _cNama.dispose();
     _cKeperluan.dispose();
     _cCatatan.dispose();
+    _cCaptcha.dispose();
     super.dispose();
   }
 
@@ -111,6 +124,63 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
       'Des',
     ];
     return '${dt.day} ${namaBulan[dt.month - 1]} ${dt.year}';
+  }
+
+  Future<void> _ambilCaptcha() async {
+    setState(() {
+      _isCaptchaLoading = true;
+      _captchaFetchError = null;
+      _cCaptcha.clear();
+    });
+
+    try {
+      final respon = await http
+          .get(
+            Uri.parse('${ApiConfig.baseUrl}/public/captcha'),
+            headers: {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 30));
+
+      if (!mounted) return;
+
+      if (respon.statusCode == 200) {
+        final body = json.decode(respon.body) as Map<String, dynamic>;
+        final data = (body['data'] as Map<String, dynamic>?) ?? {};
+        final token = data['captcha_token']?.toString() ?? '';
+        var imageUri = data['captcha_image']?.toString() ?? '';
+        if (imageUri.contains(',')) {
+          imageUri = imageUri.split(',').last;
+        }
+        final svgBytes = base64Decode(imageUri);
+
+        setState(() {
+          _captchaToken = token;
+          _captchaSvgBytes = svgBytes;
+          _serverErrors.remove('captcha_token');
+          _serverErrors.remove('captcha_answer');
+        });
+      } else {
+        setState(() {
+          _captchaToken = '';
+          _captchaSvgBytes = null;
+          _captchaFetchError =
+              'Gagal memuat gambar verifikasi (${respon.statusCode}).';
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _captchaToken = '';
+        _captchaSvgBytes = null;
+        _captchaFetchError = 'Gagal memuat gambar verifikasi. Klik muat ulang.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isCaptchaLoading = false;
+        });
+      }
+    }
   }
 
   Future<void> _ambilDaftarBarang() async {
@@ -200,6 +270,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
   }
 
   bool get _bisaTambahBaris {
+    if (_barisAlat.length >= _maksJenisAlat) return false;
     final jumlahTersedia = _daftarBarang
         .where((b) => _toInt(b['stok_tersedia']) > 0)
         .length;
@@ -312,6 +383,14 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
       payloadItems.add({'item_id': itemId, 'jumlah': jumlah});
     }
 
+    if (_captchaToken.isEmpty) {
+      setState(() {
+        _errorUmum =
+            'Kode verifikasi belum dimuat. Klik muat ulang pada gambar CAPTCHA.';
+      });
+      return;
+    }
+
     setState(() {
       _isSubmitting = true;
     });
@@ -326,6 +405,8 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
         'batas_kembali': _formatTanggalApi(_batasKembali),
         'items': payloadItems,
         'catatan': _cCatatan.text.trim().isEmpty ? null : _cCatatan.text.trim(),
+        'captcha_token': _captchaToken,
+        'captcha_answer': _cCaptcha.text.trim(),
       };
 
       final respon = await http
@@ -361,9 +442,16 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
         setState(() {
           _serverErrors = parsedErrors;
           _errorUmum = parsedErrors['items'] ??
-              body['message']?.toString() ??
-              'Data pengajuan tidak valid. Periksa kembali isian Anda.';
+              (parsedErrors.isNotEmpty
+                  ? parsedErrors.values.join('\n')
+                  : body['message']?.toString() ??
+                        'Data pengajuan tidak valid. Periksa kembali isian Anda.');
         });
+
+        if (parsedErrors.containsKey('captcha_answer') ||
+            parsedErrors.containsKey('captcha_token')) {
+          _ambilCaptcha();
+        }
       } else {
         setState(() {
           _errorUmum =
@@ -749,6 +837,99 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
                   border: const OutlineInputBorder(),
                   errorText: _serverErrors['catatan'],
                 ),
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // Bagian 5: Verifikasi Bukan Robot (CAPTCHA Matematika SVG)
+            _buildSectionCard(
+              judul: 'Verifikasi Bukan Robot *',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Container(
+                          constraints: const BoxConstraints(maxWidth: 210),
+                          height: 60,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFCBD5E1)),
+                          ),
+                          alignment: Alignment.center,
+                          child: _isCaptchaLoading
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : _captchaSvgBytes != null
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(7),
+                                  child: SvgPicture.memory(
+                                    _captchaSvgBytes!,
+                                    width: 210,
+                                    height: 60,
+                                    fit: BoxFit.contain,
+                                  ),
+                                )
+                              : Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  child: Text(
+                                    _captchaFetchError ??
+                                        'Gagal memuat CAPTCHA',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Color(0xFFDC2626),
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.outlined(
+                        onPressed: _isCaptchaLoading ? null : _ambilCaptcha,
+                        icon: const Icon(Icons.refresh_rounded),
+                        tooltip: 'Ganti soal CAPTCHA',
+                        style: IconButton.styleFrom(
+                          fixedSize: const Size(48, 60),
+                          side: const BorderSide(color: Color(0xFFCBD5E1)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _cCaptcha,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'Hasil Hitungan *',
+                      hintText: 'Ketik angka hasil penjumlahan/pengurangan',
+                      border: const OutlineInputBorder(),
+                      errorText:
+                          _serverErrors['captcha_answer'] ??
+                          _serverErrors['captcha_token'],
+                    ),
+                    onChanged: (_) {
+                      _serverErrors.remove('captcha_answer');
+                      _serverErrors.remove('captcha_token');
+                    },
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Jawaban verifikasi wajib diisi'
+                        : null,
+                  ),
+                ],
               ),
             ),
 
