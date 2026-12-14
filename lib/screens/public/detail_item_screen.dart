@@ -83,6 +83,7 @@ class DetailItemScreen extends StatelessWidget {
     }
   }
 
+  /// Membangun halaman detail berisi 3 kartu informasi (Header/Foto, Rincian Stok, Lokasi & Kondisi) dan tombol CTA sticky di bawah.
   @override
   Widget build(BuildContext context) {
     // Ekstrak field dasar barang dari JSON API
@@ -313,6 +314,7 @@ class DetailItemScreen extends StatelessWidget {
           ),
         ],
       ),
+      // Tombol CTA menempel di bawah layar; nonaktif otomatis jika stok tersedia = 0
       bottomNavigationBar: SafeArea(
         child: Container(
           padding: const EdgeInsets.all(16),

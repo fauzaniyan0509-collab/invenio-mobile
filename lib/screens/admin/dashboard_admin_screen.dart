@@ -563,15 +563,16 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
         padding: const EdgeInsets.all(12),
         itemCount: loans.length,
         itemBuilder: (context, index) {
-          final loan = loans[index];
-          final int id = loan['id'] ?? 0;
-          final String kode = (loan['kode_transaksi'] ?? 'TRX-#$id').toString();
+          final loan = loans[index]; // 1 objek transaksi peminjaman dari LoanResource
+          final int id = loan['id'] ?? 0; // ID transaksi di database
+          final String kode = (loan['kode_transaksi'] ?? 'TRX-#$id').toString(); // Kode unik transaksi
 
-          final Map<String, dynamic>? peminjamObj =
+          final Map<String, dynamic>? peminjamObj = // Objek relasi 'peminjam' jika tersedia
               loan['peminjam'] is Map<String, dynamic>
                   ? loan['peminjam'] as Map<String, dynamic>
                   : null;
 
+          // Mapping identitas peminjam dengan fallback dari field datar maupun objek relasi
           final String nama =
               (loan['peminjam_nama'] ?? peminjamObj?['nama'] ?? '-')
                   .toString();
@@ -580,11 +581,11 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
           final String divisi =
               (loan['peminjam_divisi'] ?? peminjamObj?['divisi'] ?? '-')
                   .toString();
-          final String keperluan = (loan['keperluan'] ?? '-').toString();
-          final String tglPinjam = (loan['tanggal_pinjam'] ?? '-').toString();
-          final String batasKembali = (loan['batas_kembali'] ?? '-').toString();
-          final String status = (loan['status'] ?? 'diajukan').toString();
-          final List<dynamic> items =
+          final String keperluan = (loan['keperluan'] ?? '-').toString(); // Tujuan peminjaman
+          final String tglPinjam = (loan['tanggal_pinjam'] ?? '-').toString(); // Tanggal mulai pinjam
+          final String batasKembali = (loan['batas_kembali'] ?? '-').toString(); // Jatuh tempo kembali
+          final String status = (loan['status'] ?? 'diajukan').toString(); // Status terkini transaksi
+          final List<dynamic> items = // Daftar detail barang yang dipinjam
               (loan['items'] is List) ? loan['items'] as List<dynamic> : [];
 
           return Card(
@@ -672,10 +673,10 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                           ),
                           const SizedBox(height: 4),
                           ...items.map((d) {
-                            final kodeAlat = (d['kode'] ?? '').toString();
-                            final namaAlat = (d['nama'] ?? 'Alat').toString();
-                            final qty = d['jumlah'] ?? 1;
-                            final label = kodeAlat.isNotEmpty
+                            final kodeAlat = (d['kode'] ?? '').toString(); // Kode inventaris alat
+                            final namaAlat = (d['nama'] ?? 'Alat').toString(); // Nama alat dipinjam
+                            final qty = d['jumlah'] ?? 1; // Jumlah unit dipinjam
+                            final label = kodeAlat.isNotEmpty // Format label tampil
                                 ? '[$kodeAlat] $namaAlat ($qty unit)'
                                 : '$namaAlat ($qty unit)';
                             return Text(

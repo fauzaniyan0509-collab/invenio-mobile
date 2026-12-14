@@ -155,8 +155,8 @@ class _PetaLokasiScreenState extends State<PetaLokasiScreen> {
                         itemCount: _history.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
                         itemBuilder: (context, index) {
-                          final item = _history[index];
-                          final isSelected = index == _selectedIndex;
+                          final item = _history[index]; // Data 1 riwayat log login
+                          final isSelected = index == _selectedIndex; // Penanda item sedang disorot di peta
                           return Card(
                             elevation: isSelected ? 3 : 1,
                             shape: RoundedRectangleBorder(

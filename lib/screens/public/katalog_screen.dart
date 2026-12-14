@@ -16,6 +16,7 @@ class KatalogScreen extends StatefulWidget {
   State<KatalogScreen> createState() => _KatalogScreenState();
 }
 
+/// State pengelola pencarian, filter kategori, pengambilan data API, dan tampilan grid katalog.
 class _KatalogScreenState extends State<KatalogScreen> {
   final TextEditingController _cSearch = TextEditingController(); // Input teks kotak pencarian
 
@@ -210,6 +211,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
     }
   }
 
+  /// Membangun struktur halaman Katalog: AppBar + tombol Portal Staf, toolbar cari/filter, grid barang, dan tombol melayang pinjam.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -501,8 +503,8 @@ class _KatalogScreenState extends State<KatalogScreen> {
       );
     }
 
-    final lebarLayar = MediaQuery.of(context).size.width;
-    final jumlahKolom = lebarLayar >= 720 ? 3 : 2;
+    final lebarLayar = MediaQuery.of(context).size.width; // Baca lebar layar perangkat
+    final jumlahKolom = lebarLayar >= 720 ? 3 : 2; // 3 kolom di tablet (>=720), 2 kolom di HP
 
     return RefreshIndicator(
       onRefresh: _ambilItems,
@@ -526,23 +528,23 @@ class _KatalogScreenState extends State<KatalogScreen> {
 
   /// Membangun tampilan 1 kartu peralatan pada GridView (ikon, status, kode, nama, lokasi, stok, & tombol pinjam).
   Widget _buildKartuAlat(Map<String, dynamic> item) {
-    final kode = item['kode']?.toString() ?? '-';
-    final nama = item['nama']?.toString() ?? '-';
-    final lokasi = item['lokasi']?.toString() ?? 'Gudang Utama';
-    final kondisi = item['kondisi']?.toString() ?? 'baik';
-    final status = item['status']?.toString() ?? 'tersedia';
+    final kode = item['kode']?.toString() ?? '-'; // Kode inventaris alat
+    final nama = item['nama']?.toString() ?? '-'; // Nama peralatan
+    final lokasi = item['lokasi']?.toString() ?? 'Gudang Utama'; // Lokasi penyimpanan rak
+    final kondisi = item['kondisi']?.toString() ?? 'baik'; // Kondisi fisik ('baik' / selainnya)
+    final status = item['status']?.toString() ?? 'tersedia'; // Status ketersediaan alat
 
-    final kategoriObj = item['category'] as Map<String, dynamic>?;
-    final kodeKategori = kategoriObj?['kode']?.toString();
+    final kategoriObj = item['category'] as Map<String, dynamic>?; // Objek relasi kategori dari API
+    final kodeKategori = kategoriObj?['kode']?.toString(); // Kode kategori (CAM/AUD/LGT/BRD/IT)
     final namaKategori =
         kategoriObj?['nama']?.toString() ??
         item['kategori_nama']?.toString() ??
         '-';
 
-    final stokTersedia = _toInt(item['stok_tersedia']);
-    final totalStok = _toInt(item['total_stok']);
-    final warnaIkon = _warnaKategori(kodeKategori);
-    final bisaPinjam = stokTersedia > 0;
+    final stokTersedia = _toInt(item['stok_tersedia']); // Sisa unit siap dipinjam
+    final totalStok = _toInt(item['total_stok']); // Total seluruh unit aset
+    final warnaIkon = _warnaKategori(kodeKategori); // Warna aksen sesuai kategori
+    final bisaPinjam = stokTersedia > 0; // Penentu tombol pinjam aktif/nonaktif
 
     return Material(
       color: Colors.white,

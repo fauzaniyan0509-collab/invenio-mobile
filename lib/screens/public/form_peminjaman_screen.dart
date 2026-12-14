@@ -9,8 +9,8 @@ import '../../config/api_config.dart';
 /// Memungkinkan kru TV mengajukan peminjaman multi-alat (maks. 5 jenis) tanpa login,
 /// lengkap dengan validasi tanggal, CAPTCHA matematika SVG, penanganan error 422, dan dialog kode TRX.
 class FormPeminjamanScreen extends StatefulWidget {
-  final Map<String, dynamic>? barangAwal;
-  final List<dynamic> daftarSemuaBarang;
+  final Map<String, dynamic>? barangAwal; // Barang awal terpilih jika dibuka dari kartu/detail
+  final List<dynamic> daftarSemuaBarang; // Cache daftar barang dari katalog (hindari fetch ulang)
 
   const FormPeminjamanScreen({
     super.key,
@@ -22,6 +22,7 @@ class FormPeminjamanScreen extends StatefulWidget {
   State<FormPeminjamanScreen> createState() => _FormPeminjamanScreenState();
 }
 
+/// State pengelola input form peminjaman, validasi multi-alat, CAPTCHA SVG, dan submit ke API Laravel.
 class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
   final _formKey = GlobalKey<FormState>(); // Kunci validasi seluruh input form
 
@@ -378,10 +379,10 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
       return;
     }
 
-    final payloadItems = <Map<String, int>>[];
+    final payloadItems = <Map<String, int>>[]; // Daftar {item_id, jumlah} siap kirim ke API
     for (int i = 0; i < _barisAlat.length; i++) {
-      final itemId = _barisAlat[i]['item_id'] as int?;
-      final jumlah = _toInt(_barisAlat[i]['jumlah'], 1);
+      final itemId = _barisAlat[i]['item_id'] as int?; // ID barang terpilih di baris ke-i
+      final jumlah = _toInt(_barisAlat[i]['jumlah'], 1); // Jumlah unit yang diajukan
 
       if (itemId == null) {
         setState(() {
@@ -390,7 +391,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
         return;
       }
 
-      final maks = _maksStokBarang(itemId);
+      final maks = _maksStokBarang(itemId); // Cek batas stok terbaru barang tersebut
       if (jumlah < 1 || jumlah > maks) {
         setState(() {
           _errorUmum =
@@ -415,7 +416,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     });
 
     try {
-      final payload = {
+      final payload = { // Body JSON lengkap sesuai endpoint POST /public/loans
         'nip': _cNip.text.trim(),
         'nama': _cNama.text.trim(),
         'divisi': _divisiTerpilih,
@@ -445,9 +446,10 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
 
       if (respon.statusCode == 201 || respon.statusCode == 200) {
         final data = (body['data'] as Map<String, dynamic>?) ?? {};
-        final kodeTransaksi = data['kode_transaksi']?.toString() ?? '-';
+        final kodeTransaksi = data['kode_transaksi']?.toString() ?? '-'; // Kode TRX dari server
         await _tampilkanDialogSukses(kodeTransaksi, data);
       } else if (respon.statusCode == 422) {
+        // Petakan error validasi Laravel (Map<field, List<String>>) ke Map<field, String>
         final rawErrors = (body['errors'] as Map<String, dynamic>?) ?? {};
         final parsedErrors = <String, String>{};
         rawErrors.forEach((key, value) {
@@ -601,6 +603,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     Navigator.pop(context, true);
   }
 
+  /// Membangun tampilan formulir peminjaman: Data Peminjam, Jadwal, Daftar Multi-Alat, Verifikasi CAPTCHA, dan tombol Submit.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -994,11 +997,11 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
 
   /// Membangun kartu 1 baris pilihan peralatan (dropdown alat, pengatur jumlah +/-, dan tombol hapus baris).
   Widget _buildBarisAlatCard(int index) {
-    final baris = _barisAlat[index];
-    final itemId = baris['item_id'] as int?;
-    final jumlah = _toInt(baris['jumlah'], 1);
-    final maks = _maksStokBarang(itemId);
-    final daftarOpsi = _opsiBarangUntukBaris(index);
+    final baris = _barisAlat[index]; // Data state baris ke-index ({item_id, jumlah})
+    final itemId = baris['item_id'] as int?; // ID barang yang dipilih pada baris ini
+    final jumlah = _toInt(baris['jumlah'], 1); // Jumlah unit yang akan dipinjam
+    final maks = _maksStokBarang(itemId); // Batas maksimal sesuai stok tersedia barang
+    final daftarOpsi = _opsiBarangUntukBaris(index); // Opsi barang bebas duplikasi baris lain
 
     return Container(
       padding: const EdgeInsets.all(12),
