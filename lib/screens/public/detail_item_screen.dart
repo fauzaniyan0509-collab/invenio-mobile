@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'form_peminjaman_screen.dart';
 
+/// Halaman Detail Peralatan (UC-01):
+/// Menampilkan informasi lengkap 1 alat (foto/ikon, status, rincian 4 stok, lokasi rak, kondisi)
+/// beserta tombol utama untuk langsung mengajukan peminjaman alat tersebut.
 class DetailItemScreen extends StatelessWidget {
-  final Map<String, dynamic> item;
-  final List<dynamic> daftarSemuaBarang;
+  final Map<String, dynamic> item; // Data JSON detail barang yang dipilih
+  final List<dynamic> daftarSemuaBarang; // Cache seluruh barang untuk form pinjam
 
   const DetailItemScreen({
     super.key,
@@ -11,11 +14,13 @@ class DetailItemScreen extends StatelessWidget {
     this.daftarSemuaBarang = const [],
   });
 
+  /// Mengubah nilai dinamis dari JSON API menjadi angka integer dengan aman.
   int _toInt(dynamic val) {
     if (val is int) return val;
     return int.tryParse(val?.toString() ?? '') ?? 0;
   }
 
+  /// Menentukan ikon Material yang sesuai dengan kode kategori alat.
   IconData _ikonKategori(String? kodeKategori) {
     switch (kodeKategori) {
       case 'CAM':
@@ -33,6 +38,7 @@ class DetailItemScreen extends StatelessWidget {
     }
   }
 
+  /// Menentukan warna aksen berdasarkan kode kategori alat.
   Color _warnaKategori(String? kodeKategori) {
     switch (kodeKategori) {
       case 'CAM':
@@ -50,6 +56,7 @@ class DetailItemScreen extends StatelessWidget {
     }
   }
 
+  /// Mengembalikan label dan kombinasi warna badge untuk status (`tersedia`, `dipinjam`, `perbaikan`).
   Map<String, dynamic> _infoStatus(String status) {
     switch (status) {
       case 'tersedia':
@@ -78,6 +85,7 @@ class DetailItemScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Ekstrak field dasar barang dari JSON API
     final kode = item['kode']?.toString() ?? '-';
     final nama = item['nama']?.toString() ?? '-';
     final lokasi = item['lokasi']?.toString() ?? 'Gudang Utama';
@@ -85,21 +93,21 @@ class DetailItemScreen extends StatelessWidget {
     final status = item['status']?.toString() ?? 'tersedia';
     final foto = item['foto']?.toString();
 
-    final kategoriObj = item['category'] as Map<String, dynamic>?;
-    final kodeKategori = kategoriObj?['kode']?.toString();
+    final kategoriObj = item['category'] as Map<String, dynamic>?; // Relasi objek kategori
+    final kodeKategori = kategoriObj?['kode']?.toString(); // Kode kategori (CAM/AUD/dll)
     final namaKategori =
         kategoriObj?['nama']?.toString() ??
         item['kategori_nama']?.toString() ??
         '-';
 
-    final stokTersedia = _toInt(item['stok_tersedia']);
-    final totalStok = _toInt(item['total_stok']);
-    final stokDipinjam = _toInt(item['stok_dipinjam']);
-    final stokPerbaikan = _toInt(item['stok_perbaikan']);
+    final stokTersedia = _toInt(item['stok_tersedia']); // Stok siap dipinjam
+    final totalStok = _toInt(item['total_stok']); // Total aset fisik
+    final stokDipinjam = _toInt(item['stok_dipinjam']); // Sedang keluar dipinjam
+    final stokPerbaikan = _toInt(item['stok_perbaikan']); // Sedang diservis
 
-    final warnaIkon = _warnaKategori(kodeKategori);
-    final infoStatus = _infoStatus(status);
-    final bisaPinjam = stokTersedia > 0;
+    final warnaIkon = _warnaKategori(kodeKategori); // Warna aksen kategori
+    final infoStatus = _infoStatus(status); // Label & warna badge status
+    final bisaPinjam = stokTersedia > 0; // Aktifkan tombol jika stok > 0
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -353,6 +361,7 @@ class DetailItemScreen extends StatelessWidget {
     );
   }
 
+  /// Menampilkan kotak ikon kategori sebagai fallback jika barang tidak memiliki foto atau gagal dimuat.
   Widget _buildBannerIkon(String? kodeKategori, Color warna) {
     return Container(
       height: 130,
@@ -367,6 +376,7 @@ class DetailItemScreen extends StatelessWidget {
     );
   }
 
+  /// Menampilkan 1 kotak ringkasan angka stok (Tersedia, Total Unit, Dipinjam, atau Perbaikan).
   Widget _buildStatKotak({
     required String label,
     required String nilai,
@@ -402,6 +412,7 @@ class DetailItemScreen extends StatelessWidget {
     );
   }
 
+  /// Menampilkan 1 baris informasi spesifikasi (ikon, label keterangan, dan nilainya).
   Widget _buildInfoBaris({
     required IconData icon,
     required String label,

@@ -6,6 +6,9 @@ import '../admin/login_admin_screen.dart';
 import 'detail_item_screen.dart';
 import 'form_peminjaman_screen.dart';
 
+/// Halaman utama Portal Publik (UC-01):
+/// Menampilkan katalog peralatan inventaris tanpa login, dilengkapi pencarian,
+/// filter kategori, tombol ajukan pinjam, serta akses ke Portal Staf.
 class KatalogScreen extends StatefulWidget {
   const KatalogScreen({super.key});
 
@@ -14,37 +17,42 @@ class KatalogScreen extends StatefulWidget {
 }
 
 class _KatalogScreenState extends State<KatalogScreen> {
-  final TextEditingController _cSearch = TextEditingController();
+  final TextEditingController _cSearch = TextEditingController(); // Input teks kotak pencarian
 
-  List<dynamic> _daftarItems = [];
-  List<dynamic> _daftarSemuaItems = [];
-  List<dynamic> _daftarKategori = [];
+  List<dynamic> _daftarItems = []; // Barang tampil setelah filter
+  List<dynamic> _daftarSemuaItems = []; // Cache seluruh barang dari API
+  List<dynamic> _daftarKategori = []; // Opsi dropdown kategori
 
-  int? _kategoriTerpilihId;
-  bool _isLoading = true;
-  String? _errorMessage;
+  int? _kategoriTerpilihId; // ID kategori terpilih (null = semua)
+  bool _isLoading = true; // Status loading fetch API
+  String? _errorMessage; // Pesan error jika API gagal
 
+  /// Mengambil daftar kategori dan barang secara paralel saat layar pertama kali dibuka.
   @override
   void initState() {
     super.initState();
     _muatDataAwal();
   }
 
+  /// Membersihkan controller input pencarian agar tidak terjadi kebocoran memori.
   @override
   void dispose() {
     _cSearch.dispose();
     super.dispose();
   }
 
+  /// Mengubah nilai dinamis dari JSON API menjadi angka integer dengan aman.
   int _toInt(dynamic val) {
     if (val is int) return val;
     return int.tryParse(val?.toString() ?? '') ?? 0;
   }
 
+  /// Menjalankan pengambilan data kategori dan barang secara bersamaan (Future.wait).
   Future<void> _muatDataAwal() async {
     await Future.wait([_ambilKategori(), _ambilItems()]);
   }
 
+  /// Mengambil seluruh daftar kategori dari API publik (`GET /public/categories?per_page=100`).
   Future<void> _ambilKategori() async {
     try {
       final respon = await http
@@ -67,6 +75,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
     }
   }
 
+  /// Mengambil daftar peralatan dari API publik (`GET /public/items`) sesuai kata kunci & filter kategori.
   Future<void> _ambilItems() async {
     setState(() {
       _isLoading = true;
@@ -120,6 +129,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
     }
   }
 
+  /// Menghapus kata kunci pencarian dan filter kategori, lalu memuat ulang seluruh katalog.
   void _resetFilter() {
     _cSearch.clear();
     setState(() {
@@ -128,6 +138,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
     _ambilItems();
   }
 
+  /// Membuka halaman Form Peminjaman (UC-02); jika pengajuan sukses, katalog otomatis di-refresh.
   Future<void> _bukaFormPinjam([Map<String, dynamic>? barang]) async {
     final berhasil = await Navigator.push<bool>(
       context,
@@ -145,6 +156,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
     }
   }
 
+  /// Membuka halaman Detail Peralatan; jika dari sana lanjut pinjam dan sukses, katalog ikut di-refresh.
   Future<void> _bukaDetailBarang(Map<String, dynamic> item) async {
     final perluRefresh = await Navigator.push<bool>(
       context,
@@ -162,6 +174,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
     }
   }
 
+  /// Menentukan ikon Material yang sesuai dengan kode kategori alat (CAM, AUD, LGT, BRD, IT).
   IconData _ikonKategori(String? kodeKategori) {
     switch (kodeKategori) {
       case 'CAM':
@@ -179,6 +192,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
     }
   }
 
+  /// Menentukan warna aksen kartu berdasarkan kode kategori alat agar mudah dibedakan secara visual.
   Color _warnaKategori(String? kodeKategori) {
     switch (kodeKategori) {
       case 'CAM':
@@ -392,6 +406,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
     );
   }
 
+  /// Menampilkan isi utama katalog sesuai kondisi: loading, error jaringan, kosong, atau GridView daftar alat.
   Widget _buildKonten() {
     if (_isLoading) {
       return const Center(
@@ -509,6 +524,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
     );
   }
 
+  /// Membangun tampilan 1 kartu peralatan pada GridView (ikon, status, kode, nama, lokasi, stok, & tombol pinjam).
   Widget _buildKartuAlat(Map<String, dynamic> item) {
     final kode = item['kode']?.toString() ?? '-';
     final nama = item['nama']?.toString() ?? '-';
@@ -691,6 +707,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
     );
   }
 
+  /// Membuat badge pill status ketersediaan barang (`Tersedia`, `Dipinjam`, atau `Perbaikan`).
   Widget _buildStatusBadge(String status) {
     Color bg;
     Color fg;

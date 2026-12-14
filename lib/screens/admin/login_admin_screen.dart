@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../config/api_config.dart';
 import 'dashboard_admin_screen.dart';
 
+/// Halaman Login Portal Staf & Admin (UC-03) yang dilengkapi perekaman lokasi GPS otomatis.
+/// Mendukung dua peran staf dari Backend Laravel: `admin` (persetujuan) dan `petugas` (serah terima/kembali).
 class LoginAdminScreen extends StatefulWidget {
   const LoginAdminScreen({super.key});
 
@@ -13,23 +15,25 @@ class LoginAdminScreen extends StatefulWidget {
   State<LoginAdminScreen> createState() => _LoginAdminScreenState();
 }
 
+/// State pengelola form login, pengambilan koordinat GPS, panggilan API login, dan penyimpanan sesi lokal.
 class _LoginAdminScreenState extends State<LoginAdminScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
+  final _formKey = GlobalKey<FormState>(); // Kunci validasi form login
+  final _emailController = TextEditingController(); // Input email staf/admin
+  final _passwordController = TextEditingController(); // Input password staf/admin
 
-  bool _rememberMe = false;
-  bool _obscurePassword = true;
-  bool _isLoading = false;
-  String _statusGps = "Koordinat GPS akan direkam otomatis saat login.";
+  bool _rememberMe = false; // Simpan email jika dicentang
+  bool _obscurePassword = true; // Sembunyikan/tampilkan teks password
+  bool _isLoading = false; // Status loading proses GPS & login
+  String _statusGps = "Koordinat GPS akan direkam otomatis saat login."; // Info status GPS di UI
 
+  /// Dipanggil saat halaman dibuka untuk mengisi otomatis email jika "Ingat Saya" pernah aktif.
   @override
   void initState() {
     super.initState();
     _loadSavedEmail();
   }
 
-  // Muat email jika opsi "Ingat Saya" pernah dicentang sebelumnya
+  /// Memuat email yang tersimpan di penyimpanan lokal (`SharedPreferences`) jika opsi "Ingat Saya" aktif.
   Future<void> _loadSavedEmail() async {
     final prefs = await SharedPreferences.getInstance();
     final savedEmail = prefs.getString('saved_email');
@@ -41,13 +45,15 @@ class _LoginAdminScreenState extends State<LoginAdminScreen> {
     }
   }
 
-  // Ambil koordinat GPS perangkat menggunakan geolocator
+  /// Memeriksa layanan & izin lokasi HP lalu mengambil koordinat GPS terbaru dengan akurasi tinggi.
   Future<Position> _determinePosition() async {
+    // Mengecek apakah fitur GPS / Location Service di HP sedang aktif
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       throw Exception('Layanan GPS tidak aktif. Harap aktifkan lokasi/GPS perangkat Anda.');
     }
 
+    // Mengecek dan meminta izin akses lokasi jika belum diberikan oleh pengguna
     LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
@@ -60,6 +66,7 @@ class _LoginAdminScreenState extends State<LoginAdminScreen> {
       throw Exception('Izin lokasi ditolak permanen. Aktifkan izin lokasi di pengaturan aplikasi.');
     }
 
+    // Mengambil titik koordinat GPS saat ini (batas waktu tunggu maksimal 15 detik)
     return await Geolocator.getCurrentPosition(
       locationSettings: const LocationSettings(
         accuracy: LocationAccuracy.high,
@@ -68,7 +75,7 @@ class _LoginAdminScreenState extends State<LoginAdminScreen> {
     );
   }
 
-  // Simpan token, profil staf, dan riwayat log lokasi login ke shared_preferences
+  /// Menyimpan Bearer Token Sanctum, profil staf, preferensi "Ingat Saya", serta log riwayat koordinat login ke `SharedPreferences`.
   Future<void> _saveLoginSessionAndLocation({
     required String token,
     required Map<String, dynamic> userData,
@@ -103,6 +110,7 @@ class _LoginAdminScreenState extends State<LoginAdminScreen> {
     await prefs.setStringList('login_location_history', historyList);
   }
 
+  /// Menjalankan alur login staf: validasi form -> ambil GPS -> kirim `POST /auth/login/staff` -> simpan sesi -> masuk dashboard.
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -197,6 +205,7 @@ class _LoginAdminScreenState extends State<LoginAdminScreen> {
     }
   }
 
+  /// Membersihkan controller email dan password dari memori saat halaman login ditutup.
   @override
   void dispose() {
     _emailController.dispose();
@@ -204,6 +213,7 @@ class _LoginAdminScreenState extends State<LoginAdminScreen> {
     super.dispose();
   }
 
+  /// Membangun tampilan form login Portal Staf lengkap dengan kartu status GPS dan indikator loading.
   @override
   Widget build(BuildContext context) {
     return Scaffold(

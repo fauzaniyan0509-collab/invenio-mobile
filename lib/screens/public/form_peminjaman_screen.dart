@@ -5,6 +5,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:http/http.dart' as http;
 import '../../config/api_config.dart';
 
+/// Halaman Formulir Pengajuan Peminjaman Guest (UC-02):
+/// Memungkinkan kru TV mengajukan peminjaman multi-alat (maks. 5 jenis) tanpa login,
+/// lengkap dengan validasi tanggal, CAPTCHA matematika SVG, penanganan error 422, dan dialog kode TRX.
 class FormPeminjamanScreen extends StatefulWidget {
   final Map<String, dynamic>? barangAwal;
   final List<dynamic> daftarSemuaBarang;
@@ -20,17 +23,17 @@ class FormPeminjamanScreen extends StatefulWidget {
 }
 
 class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
-  final _formKey = GlobalKey<FormState>();
+  final _formKey = GlobalKey<FormState>(); // Kunci validasi seluruh input form
 
-  static const int _maksJenisAlat = 5;
+  static const int _maksJenisAlat = 5; // Maksimal 5 jenis alat per pengajuan
 
-  final TextEditingController _cNip = TextEditingController();
-  final TextEditingController _cNama = TextEditingController();
-  final TextEditingController _cKeperluan = TextEditingController();
-  final TextEditingController _cCatatan = TextEditingController();
-  final TextEditingController _cCaptcha = TextEditingController();
+  final TextEditingController _cNip = TextEditingController(); // Input NIP peminjam
+  final TextEditingController _cNama = TextEditingController(); // Input nama peminjam
+  final TextEditingController _cKeperluan = TextEditingController(); // Input keperluan pinjam
+  final TextEditingController _cCatatan = TextEditingController(); // Input catatan (opsional)
+  final TextEditingController _cCaptcha = TextEditingController(); // Input jawaban CAPTCHA
 
-  final List<String> _opsiDivisi = const [
+  final List<String> _opsiDivisi = const [ // Pilihan dropdown divisi peminjam
     'Tim Liputan News',
     'Tim Produksi Program & Talkshow',
     'Studio & Master Control (MCR)',
@@ -39,27 +42,25 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     'Divisi Lainnya',
   ];
 
-  late String _divisiTerpilih;
-  late DateTime _tanggalPinjam;
-  late DateTime _batasKembali;
+  late String _divisiTerpilih; // Divisi yang dipilih di dropdown
+  late DateTime _tanggalPinjam; // Tanggal mulai pinjam
+  late DateTime _batasKembali; // Tanggal batas pengembalian
 
-  List<dynamic> _daftarBarang = [];
-  bool _isLoadingBarang = false;
-  bool _isSubmitting = false;
+  List<dynamic> _daftarBarang = []; // Daftar barang untuk dropdown alat
+  bool _isLoadingBarang = false; // Status loading fetch barang cadangan
+  bool _isSubmitting = false; // Status loading saat kirim pengajuan
 
-  // Baris item yang dipinjam: [{ 'item_id': int?, 'jumlah': int }]
-  final List<Map<String, dynamic>> _barisAlat = [];
+  final List<Map<String, dynamic>> _barisAlat = []; // Daftar item pinjam: {item_id, jumlah}
 
-  // Menampung error validasi HTTP 422 dari Laravel
-  Map<String, String> _serverErrors = {};
-  String? _errorUmum;
+  Map<String, String> _serverErrors = {}; // Error validasi per field (HTTP 422)
+  String? _errorUmum; // Pesan error umum dari server
 
-  // State CAPTCHA matematika SVG dari /public/captcha
-  String _captchaToken = '';
-  Uint8List? _captchaSvgBytes;
-  bool _isCaptchaLoading = false;
-  String? _captchaFetchError;
+  String _captchaToken = ''; // Token unik CAPTCHA dari server
+  Uint8List? _captchaSvgBytes; // Gambar biner SVG soal CAPTCHA
+  bool _isCaptchaLoading = false; // Status loading muat ulang CAPTCHA
+  String? _captchaFetchError; // Pesan error jika gagal ambil CAPTCHA
 
+  /// Inisialisasi tanggal default (hari ini s/d +2 hari), item awal terpilih, dan muat CAPTCHA.
   @override
   void initState() {
     super.initState();
@@ -86,6 +87,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     _ambilCaptcha();
   }
 
+  /// Membersihkan seluruh TextEditingController saat halaman ditutup.
   @override
   void dispose() {
     _cNip.dispose();
@@ -96,11 +98,13 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     super.dispose();
   }
 
+  /// Mengubah nilai dinamis menjadi angka integer dengan nilai fallback jika kosong/tidak valid.
   int _toInt(dynamic val, [int fallback = 0]) {
     if (val is int) return val;
     return int.tryParse(val?.toString() ?? '') ?? fallback;
   }
 
+  /// Mengubah DateTime menjadi format string `YYYY-MM-DD` sesuai validasi Back-End Laravel.
   String _formatTanggalApi(DateTime dt) {
     final y = dt.year.toString().padLeft(4, '0');
     final m = dt.month.toString().padLeft(2, '0');
@@ -108,6 +112,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     return '$y-$m-$d';
   }
 
+  /// Mengubah DateTime menjadi format tanggal yang mudah dibaca user (contoh: `14 Des 2026`).
   String _formatTanggalTampil(DateTime dt) {
     const namaBulan = [
       'Jan',
@@ -126,6 +131,8 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     return '${dt.day} ${namaBulan[dt.month - 1]} ${dt.year}';
   }
 
+  /// Mengambil soal CAPTCHA matematika SVG dan `captcha_token` dari `GET /public/captcha`,
+  /// lalu men-decode base64-nya menjadi bytes untuk ditampilkan oleh `SvgPicture.memory`.
   Future<void> _ambilCaptcha() async {
     setState(() {
       _isCaptchaLoading = true;
@@ -183,6 +190,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     }
   }
 
+  /// Mengambil daftar seluruh alat (`GET /public/items?per_page=100`) jika form dibuka tanpa daftar awal.
   Future<void> _ambilDaftarBarang() async {
     setState(() {
       _isLoadingBarang = true;
@@ -215,6 +223,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     }
   }
 
+  /// Mencari data detail barang berdasarkan `item_id` dari daftar barang yang tersedia.
   Map<String, dynamic>? _cariBarangById(int? itemId) {
     if (itemId == null) return null;
     for (final barang in _daftarBarang) {
@@ -229,6 +238,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     return null;
   }
 
+  /// Mengambil batas maksimum stok tersedia untuk suatu barang agar jumlah pinjam tidak melebihi stok.
   int _maksStokBarang(int? itemId) {
     final barang = _cariBarangById(itemId);
     if (barang == null) return 1;
@@ -236,6 +246,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     return stok > 0 ? stok : 1;
   }
 
+  /// Menyaring opsi dropdown barang per baris agar stok habis atau barang yang sudah dipilih baris lain tidak muncul ganda.
   List<Map<String, dynamic>> _opsiBarangUntukBaris(int indexBaris) {
     final idTerpilihDiBarisLain = <int>{};
     for (int i = 0; i < _barisAlat.length; i++) {
@@ -269,6 +280,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     return hasil;
   }
 
+  /// Mengecek apakah user masih boleh menambah baris alat (maksimal 5 jenis alat sesuai aturan Back-End).
   bool get _bisaTambahBaris {
     if (_barisAlat.length >= _maksJenisAlat) return false;
     final jumlahTersedia = _daftarBarang
@@ -278,6 +290,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     return _barisAlat.length < jumlahTersedia;
   }
 
+  /// Menambahkan satu baris pilihan alat baru pada daftar multi-alat.
   void _tambahBarisAlat() {
     setState(() {
       _serverErrors.removeWhere((k, _) => k == 'items' || k.startsWith('items.'));
@@ -285,6 +298,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     });
   }
 
+  /// Menghapus baris alat pada indeks tertentu (minimal harus tersisa 1 baris alat).
   void _hapusBarisAlat(int index) {
     if (_barisAlat.length <= 1) return;
     setState(() {
@@ -293,6 +307,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     });
   }
 
+  /// Membuka pemilih tanggal (`showDatePicker`) untuk Tanggal Pinjam dan menyesuaikan Batas Kembali bila perlu.
   Future<void> _pilihTanggalPinjam() async {
     final dipilih = await showDatePicker(
       context: context,
@@ -312,6 +327,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     }
   }
 
+  /// Membuka pemilih tanggal (`showDatePicker`) untuk Batas Kembali (minimal sama dengan Tanggal Pinjam).
   Future<void> _pilihBatasKembali() async {
     final dipilih = await showDatePicker(
       context: context,
@@ -329,6 +345,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     }
   }
 
+  /// Mengisi contoh data Kru Liputan secara instan untuk mempercepat uji coba atau demo presentasi.
   void _isiContohDemo() {
     setState(() {
       _cNip.text = 'TTV-2041';
@@ -341,6 +358,8 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     });
   }
 
+  /// Memvalidasi seluruh input + CAPTCHA, mengirim JSON ke `POST /public/loans`,
+  /// menangani error validasi HTTP `422` dari Laravel, dan menampilkan dialog sukses jika `201`.
   Future<void> _kirimPermohonan() async {
     setState(() {
       _serverErrors = {};
@@ -473,6 +492,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     }
   }
 
+  /// Menampilkan dialog konfirmasi sukses berisi Kode Transaksi (`TRX-YYMMDD-NNN`) lalu kembali ke Katalog.
   Future<void> _tampilkanDialogSukses(
     String kodeTransaksi,
     Map<String, dynamic> data,
@@ -972,6 +992,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     );
   }
 
+  /// Membangun kartu 1 baris pilihan peralatan (dropdown alat, pengatur jumlah +/-, dan tombol hapus baris).
   Widget _buildBarisAlatCard(int index) {
     final baris = _barisAlat[index];
     final itemId = baris['item_id'] as int?;
@@ -1135,6 +1156,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     );
   }
 
+  /// Helper pembungkus card putih dengan judul bagian agar tata letak formulir konsisten dan rapi.
   Widget _buildSectionCard({
     required String judul,
     required Widget child,

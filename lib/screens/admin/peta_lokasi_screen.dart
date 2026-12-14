@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:syncfusion_flutter_maps/maps.dart';
 
+/// Halaman Peta Riwayat Lokasi Login Admin/Petugas.
+/// Membaca daftar koordinat GPS yang direkam di `SharedPreferences` saat login dan menampilkannya pada OpenStreetMap (`SfMaps`).
 class PetaLokasiScreen extends StatefulWidget {
   const PetaLokasiScreen({super.key});
 
@@ -10,12 +12,14 @@ class PetaLokasiScreen extends StatefulWidget {
   State<PetaLokasiScreen> createState() => _PetaLokasiScreenState();
 }
 
+/// State pengelola daftar riwayat koordinat, titik yang sedang dipilih, dan controller marker peta.
 class _PetaLokasiScreenState extends State<PetaLokasiScreen> {
-  List<Map<String, dynamic>> _history = [];
-  int _selectedIndex = 0;
-  bool _isLoading = true;
-  late MapTileLayerController _mapController;
+  List<Map<String, dynamic>> _history = []; // Daftar log lokasi login dari HP
+  int _selectedIndex = 0; // Indeks riwayat yang disorot pin peta
+  bool _isLoading = true; // Status loading baca SharedPreferences
+  late MapTileLayerController _mapController; // Controller update pin marker peta
 
+  /// Menginisialisasi controller peta dan langsung memuat riwayat koordinat login dari perangkat.
   @override
   void initState() {
     super.initState();
@@ -23,6 +27,7 @@ class _PetaLokasiScreenState extends State<PetaLokasiScreen> {
     _loadLocationHistory();
   }
 
+  /// Membaca list JSON string `login_location_history` dari `SharedPreferences` lalu mengubahnya menjadi List Map.
   Future<void> _loadLocationHistory() async {
     final prefs = await SharedPreferences.getInstance();
     final rawList = prefs.getStringList('login_location_history') ?? [];
@@ -37,6 +42,7 @@ class _PetaLokasiScreenState extends State<PetaLokasiScreen> {
     });
   }
 
+  /// Mengubah string waktu ISO-8601 menjadi format jam lokal Indonesia (`DD/MM/YYYY HH:mm WIB`).
   String _formatWaktu(String isoString) {
     try {
       final dt = DateTime.parse(isoString).toLocal();
@@ -47,6 +53,7 @@ class _PetaLokasiScreenState extends State<PetaLokasiScreen> {
     }
   }
 
+  /// Memindahkan fokus pilihan daftar ke indeks tertentu dan memperbarui posisi marker pada peta.
   void _focusToPoint(int index) {
     setState(() {
       _selectedIndex = index;
@@ -54,15 +61,16 @@ class _PetaLokasiScreenState extends State<PetaLokasiScreen> {
     _mapController.updateMarkers([0]);
   }
 
+  /// Membangun tampilan atas berupa peta OpenStreetMap interaktif dan tampilan bawah berupa daftar log waktu & koordinat login.
   @override
   Widget build(BuildContext context) {
-    final activePoint = _history.isNotEmpty ? _history[_selectedIndex] : null;
+    final activePoint = _history.isNotEmpty ? _history[_selectedIndex] : null; // Titik lokasi aktif
     final double lat = activePoint != null
         ? (activePoint['latitude'] as num).toDouble()
-        : -7.5561; // Default koordinat Solo jika kosong
+        : -7.5561; // Latitude titik (default Solo)
     final double lng = activePoint != null
         ? (activePoint['longitude'] as num).toDouble()
-        : 110.8317;
+        : 110.8317; // Longitude titik (default Solo)
 
     return Scaffold(
       appBar: AppBar(

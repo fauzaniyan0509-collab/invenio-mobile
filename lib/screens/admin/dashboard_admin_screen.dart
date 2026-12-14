@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../config/api_config.dart';
 import 'peta_lokasi_screen.dart';
 
+/// Halaman Dashboard Sirkulasi Staf (UC-04 & UC-05) dengan sistem 3 Tab: Pengajuan, Aktif, dan Riwayat.
+/// Menampilkan daftar transaksi peminjaman serta tombol aksi sesuai peran login (`admin` vs `petugas`).
 class DashboardAdminScreen extends StatefulWidget {
   const DashboardAdminScreen({super.key});
 
@@ -12,20 +14,23 @@ class DashboardAdminScreen extends StatefulWidget {
   State<DashboardAdminScreen> createState() => _DashboardAdminScreenState();
 }
 
+/// State pengelola sesi staf, daftar seluruh transaksi peminjaman, dan aksi persetujuan/serah-terima/verifikasi.
 class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
-  String _token = '';
-  String _userName = 'Staf Admin';
-  String _userRole = 'admin';
-  List<dynamic> _allLoans = [];
-  bool _isLoading = true;
-  String? _errorMessage;
+  String _token = ''; // Bearer Token Sanctum dari SharedPreferences
+  String _userName = 'Staf Admin'; // Nama staf login di AppBar
+  String _userRole = 'admin'; // Role ('admin' / 'petugas') penentu aksi
+  List<dynamic> _allLoans = []; // Semua data sirkulasi dari API /loans
+  bool _isLoading = true; // Status loading fetch data sirkulasi
+  String? _errorMessage; // Pesan error API atau sesi 401
 
+  /// Dipanggil saat dashboard terbuka untuk memuat token/profil lokal lalu mengambil data peminjaman.
   @override
   void initState() {
     super.initState();
     _initAndFetchLoans();
   }
 
+  /// Membaca token, nama, dan role staf dari `SharedPreferences`, lalu memanggil `_fetchLoans()`.
   Future<void> _initAndFetchLoans() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
@@ -36,6 +41,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     await _fetchLoans();
   }
 
+  /// Mengambil daftar transaksi peminjaman dari API `GET /loans?per_page=100` dengan Bearer Token.
   Future<void> _fetchLoans() async {
     setState(() {
       _isLoading = true;
@@ -80,7 +86,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     }
   }
 
-  // 1. Aksi Setujui Pengajuan - Khusus Role 'admin' (POST /loans/{id}/setujui)
+  /// Aksi 1 (Khusus Role `admin`): Menyetujui pengajuan peminjaman via `POST /loans/{id}/setujui`.
   Future<void> _approveLoan(int loanId, String kodeTransaksi) async {
     try {
       final response = await http.post(
@@ -117,10 +123,10 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     }
   }
 
-  // 2. Dialog & Aksi Tolak Pengajuan - Khusus Role 'admin' (POST /loans/{id}/tolak)
+  /// Aksi 2 (Khusus Role `admin`): Menampilkan dialog pengisian alasan penolakan lalu mengirim `POST /loans/{id}/tolak`.
   Future<void> _showRejectDialog(int loanId, String kodeTransaksi) async {
-    final alasanController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
+    final alasanController = TextEditingController(); // Input alasan tolak
+    final formKey = GlobalKey<FormState>(); // Kunci validasi dialog tolak
 
     final bool? confirmed = await showDialog<bool>(
       context: context,
@@ -206,7 +212,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     }
   }
 
-  // 3. Aksi Serah Terima Fisik - Khusus Role 'petugas' (POST /loans/{id}/serah-terima)
+  /// Aksi 3 (Khusus Role `petugas`): Mengonfirmasi serah terima fisik alat ke peminjam via `POST /loans/{id}/serah-terima` (stok berkurang).
   Future<void> _handoverLoan(int loanId, String kodeTransaksi) async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
@@ -270,10 +276,10 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     }
   }
 
-  // 4. Dialog & Aksi Verifikasi Pengembalian / Selesai - Khusus Role 'petugas' (POST /loans/{id}/verifikasi)
+  /// Aksi 4 (Khusus Role `petugas`): Menampilkan dialog pemeriksaan kondisi alat kembali lalu mengirim `POST /loans/{id}/verifikasi`.
   Future<void> _showVerifyReturnDialog(int loanId, String kodeTransaksi) async {
-    String hasilPemeriksaan = 'baik_lengkap';
-    final catatanController = TextEditingController();
+    String hasilPemeriksaan = 'baik_lengkap'; // Pilihan radio kondisi kembali
+    final catatanController = TextEditingController(); // Input catatan petugas (opsional)
 
     final bool? confirmed = await showDialog<bool>(
       context: context,
@@ -396,7 +402,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     }
   }
 
-  // Logout (POST /auth/logout & hapus sesi token)
+  /// Memanggil API `POST /auth/logout` untuk mencabut token di server, menghapus `auth_token` lokal, lalu kembali ke halaman sebelumnya.
   Future<void> _handleLogout() async {
     try {
       await http.post(
@@ -415,6 +421,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     Navigator.pop(context);
   }
 
+  /// Mengembalikan warna badge sesuai teks status transaksi (`diajukan`, `disetujui`, `dipinjam`, `terlambat`, `selesai`, `ditolak`).
   Color _statusColor(String status) {
     switch (status.toLowerCase()) {
       case 'diajukan':
@@ -435,6 +442,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     }
   }
 
+  /// Merender tombol aksi pada kartu transaksi secara kondisional berdasarkan `_userRole` dan status transaksi saat ini.
   Widget _buildActionButtons(int id, String kode, String status) {
     final normalizedStatus = status.toLowerCase();
 
@@ -514,6 +522,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     return const SizedBox.shrink();
   }
 
+  /// Membangun daftar kartu transaksi untuk satu tab beserta penanganan kondisi loading, error, data kosong, dan tarik-untuk-refresh.
   Widget _buildLoanList(List<dynamic> loans, {required bool isPendingTab}) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -690,8 +699,10 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     );
   }
 
+  /// Membangun kerangka dashboard ber-Tab (`Pengajuan`, `Aktif`, `Riwayat`) dengan menu pintasan ke Peta Lokasi Login, Refresh, dan Logout.
   @override
   Widget build(BuildContext context) {
+    // Pisahkan transaksi ke 3 tab: Pengajuan, Aktif, dan Riwayat
     final pendingLoans = _allLoans
         .where((l) => (l['status'] ?? '').toString().toLowerCase() == 'diajukan')
         .toList();
