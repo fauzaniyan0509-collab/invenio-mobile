@@ -31,7 +31,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     setState(() {
       _token = prefs.getString('auth_token') ?? '';
       _userName = prefs.getString('user_name') ?? 'Staf Admin';
-      _userRole = prefs.getString('user_role') ?? 'admin';
+      _userRole = (prefs.getString('user_role') ?? 'admin').toLowerCase();
     });
     await _fetchLoans();
   }
@@ -69,7 +69,8 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
       } else if (response.statusCode == 401) {
         throw Exception('Sesi login telah berakhir (401). Silakan login ulang.');
       } else {
-        throw Exception('Gagal memuat data sirkulasi (Kode: ${response.statusCode}).');
+        throw Exception(
+            'Gagal memuat data sirkulasi (Kode: ${response.statusCode}).');
       }
     } catch (e) {
       setState(() {
@@ -79,7 +80,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     }
   }
 
-  // Aksi Setujui Pengajuan (POST /loans/{id}/setujui)
+  // 1. Aksi Setujui Pengajuan - Khusus Role 'admin' (POST /loans/{id}/setujui)
   Future<void> _approveLoan(int loanId, String kodeTransaksi) async {
     try {
       final response = await http.post(
@@ -116,7 +117,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     }
   }
 
-  // Dialog & Aksi Tolak Pengajuan (POST /loans/{id}/tolak)
+  // 2. Dialog & Aksi Tolak Pengajuan - Khusus Role 'admin' (POST /loans/{id}/tolak)
   Future<void> _showRejectDialog(int loanId, String kodeTransaksi) async {
     final alasanController = TextEditingController();
     final formKey = GlobalKey<FormState>();
@@ -132,7 +133,8 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
             maxLines: 3,
             decoration: const InputDecoration(
               labelText: "Alasan Penolakan (Wajib)",
-              hintText: "Contoh: Alat sedang dalam jadwal kalibrasi / liputan luar kota",
+              hintText:
+                  "Contoh: Alat sedang dalam jadwal kalibrasi / liputan luar kota",
               border: OutlineInputBorder(),
             ),
             validator: (val) {
@@ -175,8 +177,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
           'Authorization': 'Bearer $_token',
         },
         body: jsonEncode({
-          'catatan': alasanController.text.trim(),
-          'alasan_penolakan': alasanController.text.trim(),
+          'alasan': alasanController.text.trim(),
         }),
       );
 
@@ -193,6 +194,196 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
         _fetchLoans();
       } else {
         throw Exception(body['message'] ?? 'Gagal menolak pengajuan.');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
+  }
+
+  // 3. Aksi Serah Terima Fisik - Khusus Role 'petugas' (POST /loans/{id}/serah-terima)
+  Future<void> _handoverLoan(int loanId, String kodeTransaksi) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text("Serah Terima $kodeTransaksi"),
+        content: const Text(
+          "Konfirmasi penyerahan fisik alat kepada peminjam? Stok tersedia akan otomatis berkurang.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text("Batal"),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.indigo,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text("Serahkan Alat"),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final response = await http.post(
+        Uri.parse('${ApiConfig.baseUrl}/loans/$loanId/serah-terima'),
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $_token',
+        },
+      );
+
+      final body = jsonDecode(response.body);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+                'Alat untuk $kodeTransaksi berhasil diserahkan (Status: DIPINJAM).'),
+            backgroundColor: Colors.indigo.shade700,
+          ),
+        );
+        _fetchLoans();
+      } else {
+        throw Exception(body['message'] ?? 'Gagal memproses serah terima.');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
+  }
+
+  // 4. Dialog & Aksi Verifikasi Pengembalian / Selesai - Khusus Role 'petugas' (POST /loans/{id}/verifikasi)
+  Future<void> _showVerifyReturnDialog(int loanId, String kodeTransaksi) async {
+    String hasilPemeriksaan = 'baik_lengkap';
+    final catatanController = TextEditingController();
+
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text("Verifikasi Kembali $kodeTransaksi"),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  "Hasil Pemeriksaan Fisik Alat:",
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                ),
+                const SizedBox(height: 8),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text("Baik & Lengkap",
+                      style: TextStyle(fontSize: 14)),
+                  subtitle: const Text("Semua unit kembali utuh",
+                      style: TextStyle(fontSize: 12)),
+                  value: 'baik_lengkap',
+                  groupValue: hasilPemeriksaan,
+                  activeColor: Colors.green.shade700,
+                  onChanged: (val) {
+                    if (val != null) {
+                      setDialogState(() => hasilPemeriksaan = val);
+                    }
+                  },
+                ),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text("Rusak / Hilang",
+                      style: TextStyle(fontSize: 14)),
+                  subtitle: const Text("Terdapat kerusakan atau kekurangan",
+                      style: TextStyle(fontSize: 12)),
+                  value: 'rusak_hilang',
+                  groupValue: hasilPemeriksaan,
+                  activeColor: Colors.red.shade700,
+                  onChanged: (val) {
+                    if (val != null) {
+                      setDialogState(() => hasilPemeriksaan = val);
+                    }
+                  },
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: catatanController,
+                  maxLines: 3,
+                  maxLength: 1000,
+                  decoration: const InputDecoration(
+                    labelText: "Catatan Pemeriksaan (Opsional)",
+                    hintText: "Contoh: Lensa bersih, baterai penuh, lengkap",
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text("Batal"),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green.shade700,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text("Selesaikan & Pulihkan Stok"),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final catatanTrimmed = catatanController.text.trim();
+      final response = await http.post(
+        Uri.parse('${ApiConfig.baseUrl}/loans/$loanId/verifikasi'),
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $_token',
+        },
+        body: jsonEncode({
+          'hasil_pemeriksaan': hasilPemeriksaan,
+          'catatan': catatanTrimmed.isEmpty ? null : catatanTrimmed,
+        }),
+      );
+
+      final body = jsonDecode(response.body);
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+                'Pengembalian $kodeTransaksi selesai diverifikasi (Status: SELESAI).'),
+            backgroundColor: Colors.green.shade700,
+          ),
+        );
+        _fetchLoans();
+      } else {
+        throw Exception(
+            body['message'] ?? 'Gagal memverifikasi pengembalian.');
       }
     } catch (e) {
       if (!mounted) return;
@@ -232,6 +423,9 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
         return Colors.blue.shade700;
       case 'dipinjam':
         return Colors.indigo;
+      case 'terlambat':
+        return Colors.deepOrange.shade700;
+      case 'selesai':
       case 'dikembalikan':
         return Colors.green.shade700;
       case 'ditolak':
@@ -239,6 +433,85 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
       default:
         return Colors.grey.shade700;
     }
+  }
+
+  Widget _buildActionButtons(int id, String kode, String status) {
+    final normalizedStatus = status.toLowerCase();
+
+    // Role 'admin': Setujui & Tolak pada status 'diajukan'
+    if (_userRole == 'admin' && normalizedStatus == 'diajukan') {
+      return Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _showRejectDialog(id, kode),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red,
+                  side: const BorderSide(color: Colors.red),
+                ),
+                icon: const Icon(Icons.close, size: 18),
+                label: const Text("Tolak"),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: () => _approveLoan(id, kode),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green.shade700,
+                  foregroundColor: Colors.white,
+                ),
+                icon: const Icon(Icons.check, size: 18),
+                label: const Text("Setujui"),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Role 'petugas': Serah Terima pada status 'disetujui'
+    if (_userRole == 'petugas' && normalizedStatus == 'disetujui') {
+      return Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: () => _handoverLoan(id, kode),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.indigo,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.inventory_2_outlined, size: 18),
+            label: const Text("Serahkan Alat ke Peminjam"),
+          ),
+        ),
+      );
+    }
+
+    // Role 'petugas': Verifikasi Pengembalian / Selesai pada status 'dipinjam' atau 'terlambat'
+    if (_userRole == 'petugas' &&
+        (normalizedStatus == 'dipinjam' || normalizedStatus == 'terlambat')) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: () => _showVerifyReturnDialog(id, kode),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.green.shade700,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.assignment_turned_in_outlined, size: 18),
+            label: const Text("Verifikasi Kembali (Selesai)"),
+          ),
+        ),
+      );
+    }
+
+    return const SizedBox.shrink();
   }
 
   Widget _buildLoanList(List<dynamic> loans, {required bool isPendingTab}) {
@@ -283,15 +556,27 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
         itemBuilder: (context, index) {
           final loan = loans[index];
           final int id = loan['id'] ?? 0;
-          final String kode = loan['kode_transaksi'] ?? 'TRX-#$id';
-          final String nama = loan['nama_peminjam'] ?? '-';
-          final String nip = loan['nip_peminjam'] ?? '-';
-          final String divisi = loan['divisi'] ?? '-';
-          final String keperluan = loan['keperluan'] ?? '-';
-          final String tglPinjam = loan['tanggal_pinjam'] ?? '-';
-          final String batasKembali = loan['batas_kembali'] ?? '-';
+          final String kode = (loan['kode_transaksi'] ?? 'TRX-#$id').toString();
+
+          final Map<String, dynamic>? peminjamObj =
+              loan['peminjam'] is Map<String, dynamic>
+                  ? loan['peminjam'] as Map<String, dynamic>
+                  : null;
+
+          final String nama =
+              (loan['peminjam_nama'] ?? peminjamObj?['nama'] ?? '-')
+                  .toString();
+          final String nip =
+              (loan['peminjam_nip'] ?? peminjamObj?['nim'] ?? '-').toString();
+          final String divisi =
+              (loan['peminjam_divisi'] ?? peminjamObj?['divisi'] ?? '-')
+                  .toString();
+          final String keperluan = (loan['keperluan'] ?? '-').toString();
+          final String tglPinjam = (loan['tanggal_pinjam'] ?? '-').toString();
+          final String batasKembali = (loan['batas_kembali'] ?? '-').toString();
           final String status = (loan['status'] ?? 'diajukan').toString();
-          final List<dynamic> details = loan['details'] ?? loan['items'] ?? [];
+          final List<dynamic> items =
+              (loan['items'] is List) ? loan['items'] as List<dynamic> : [];
 
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
@@ -358,8 +643,8 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                     style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                   ),
 
-                  // Daftar Barang yang Diajukan
-                  if (details.isNotEmpty) ...[
+                  // Daftar Barang yang Diajukan (LoanResource -> items[])
+                  if (items.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     Container(
                       width: double.infinity,
@@ -377,14 +662,15 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                                 fontSize: 12, fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 4),
-                          ...details.map((d) {
-                            final itemObj = d['item'] ?? d;
-                            final itemName = itemObj['nama_barang'] ??
-                                itemObj['name'] ??
-                                'Alat';
-                            final qty = d['jumlah'] ?? d['qty'] ?? 1;
+                          ...items.map((d) {
+                            final kodeAlat = (d['kode'] ?? '').toString();
+                            final namaAlat = (d['nama'] ?? 'Alat').toString();
+                            final qty = d['jumlah'] ?? 1;
+                            final label = kodeAlat.isNotEmpty
+                                ? '[$kodeAlat] $namaAlat ($qty unit)'
+                                : '$namaAlat ($qty unit)';
                             return Text(
-                              "• $itemName ($qty unit)",
+                              "• $label",
                               style: const TextStyle(fontSize: 12),
                             );
                           }),
@@ -393,37 +679,8 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                     ),
                   ],
 
-                  // Tombol Otorisasi (Khusus status 'diajukan')
-                  if (status.toLowerCase() == 'diajukan') ...[
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _showRejectDialog(id, kode),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.red,
-                              side: const BorderSide(color: Colors.red),
-                            ),
-                            icon: const Icon(Icons.close, size: 18),
-                            label: const Text("Tolak"),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: () => _approveLoan(id, kode),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.green.shade700,
-                              foregroundColor: Colors.white,
-                            ),
-                            icon: const Icon(Icons.check, size: 18),
-                            label: const Text("Setujui"),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                  // Tombol Aksi Sesuai Role ('admin' / 'petugas')
+                  _buildActionButtons(id, kode, status),
                 ],
               ),
             ),
@@ -440,11 +697,11 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
         .toList();
     final activeLoans = _allLoans.where((l) {
       final s = (l['status'] ?? '').toString().toLowerCase();
-      return s == 'disetujui' || s == 'dipinjam';
+      return s == 'disetujui' || s == 'dipinjam' || s == 'terlambat';
     }).toList();
     final historyLoans = _allLoans.where((l) {
       final s = (l['status'] ?? '').toString().toLowerCase();
-      return s == 'ditolak' || s == 'dikembalikan';
+      return s == 'selesai' || s == 'ditolak';
     }).toList();
 
     return DefaultTabController(
