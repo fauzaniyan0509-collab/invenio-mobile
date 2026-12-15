@@ -35,7 +35,7 @@ class _BarangAdminScreenState extends State<BarangAdminScreen> {
     await Future.wait([_fetchCategories(), _fetchItems()]);
   }
 
-  /// Mengambil daftar kategori dari `GET /public/categories` untuk isi dropdown tambah/edit barang.
+  /// [BACA DATA] Mengambil daftar kategori dari `GET /public/categories` untuk isi dropdown tambah/edit barang.
   Future<void> _fetchCategories() async {
     try {
       final response = await http
@@ -55,7 +55,7 @@ class _BarangAdminScreenState extends State<BarangAdminScreen> {
     } catch (_) {}
   }
 
-  /// Mengambil seluruh daftar barang inventaris dari `GET /public/items?per_page=100`.
+  /// [BACA DATA] Mengambil seluruh daftar barang inventaris dari `GET /public/items?per_page=100`.
   Future<void> _fetchItems() async {
     setState(() {
       _isLoading = true;

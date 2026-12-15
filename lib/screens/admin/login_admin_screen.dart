@@ -33,7 +33,7 @@ class _LoginAdminScreenState extends State<LoginAdminScreen> {
     _loadSavedEmail();
   }
 
-  /// Memuat email yang tersimpan di penyimpanan lokal (`SharedPreferences`) jika opsi "Ingat Saya" aktif.
+  /// [BACA DATA] Memuat email yang tersimpan di penyimpanan lokal (`SharedPreferences`) jika opsi "Ingat Saya" aktif.
   Future<void> _loadSavedEmail() async {
     final prefs = await SharedPreferences.getInstance();
     final savedEmail = prefs.getString('saved_email');

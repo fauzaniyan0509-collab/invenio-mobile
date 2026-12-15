@@ -34,7 +34,7 @@ class _KategoriAdminScreenState extends State<KategoriAdminScreen> {
     await _fetchCategories();
   }
 
-  /// Mengambil daftar kategori beserta jumlah barang (`total_barang`) dari `GET /public/categories`.
+  /// [BACA DATA] Mengambil daftar kategori beserta jumlah barang (`total_barang`) dari `GET /public/categories`.
   Future<void> _fetchCategories() async {
     setState(() {
       _isLoading = true;

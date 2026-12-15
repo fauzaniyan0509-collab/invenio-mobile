@@ -132,7 +132,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     return '${dt.day} ${namaBulan[dt.month - 1]} ${dt.year}';
   }
 
-  /// Mengambil soal CAPTCHA matematika SVG dan `captcha_token` dari `GET /public/captcha`,
+  /// [BACA DATA] Mengambil soal CAPTCHA matematika SVG dan `captcha_token` dari `GET /public/captcha`,
   /// lalu men-decode base64-nya menjadi bytes untuk ditampilkan oleh `SvgPicture.memory`.
   Future<void> _ambilCaptcha() async {
     setState(() {
@@ -191,7 +191,7 @@ class _FormPeminjamanScreenState extends State<FormPeminjamanScreen> {
     }
   }
 
-  /// Mengambil daftar seluruh alat (`GET /public/items?per_page=100`) jika form dibuka tanpa daftar awal.
+  /// [BACA DATA] Mengambil daftar seluruh alat (`GET /public/items?per_page=100`) jika form dibuka tanpa daftar awal.
   Future<void> _ambilDaftarBarang() async {
     setState(() {
       _isLoadingBarang = true;

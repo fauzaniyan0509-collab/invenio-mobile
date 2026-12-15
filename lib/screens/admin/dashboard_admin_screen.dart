@@ -32,7 +32,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     _initAndFetchLoans();
   }
 
-  /// Membaca token, nama, dan role staf dari `SharedPreferences`, lalu memanggil `_fetchLoans()`.
+  /// [BACA DATA] Membaca token, nama, dan role staf dari `SharedPreferences`, lalu memanggil `_fetchLoans()`.
   Future<void> _initAndFetchLoans() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
@@ -43,7 +43,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     await _fetchLoans();
   }
 
-  /// Mengambil daftar transaksi peminjaman dari API `GET /loans?per_page=100` dengan Bearer Token.
+  /// [BACA DATA] Mengambil daftar transaksi peminjaman dari API `GET /loans?per_page=100` dengan Bearer Token.
   Future<void> _fetchLoans() async {
     setState(() {
       _isLoading = true;

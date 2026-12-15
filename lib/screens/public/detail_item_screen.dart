@@ -83,7 +83,7 @@ class DetailItemScreen extends StatelessWidget {
     }
   }
 
-  /// Membangun halaman detail berisi 3 kartu informasi (Header/Foto, Rincian Stok, Lokasi & Kondisi) dan tombol CTA sticky di bawah.
+  /// [BACA DATA] Membangun halaman detail berisi 3 kartu informasi (Header/Foto, Rincian Stok, Lokasi & Kondisi) dan tombol CTA sticky di bawah.
   @override
   Widget build(BuildContext context) {
     // Ekstrak field dasar barang dari JSON API

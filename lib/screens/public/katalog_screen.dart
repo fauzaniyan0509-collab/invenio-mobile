@@ -53,7 +53,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
     await Future.wait([_ambilKategori(), _ambilItems()]);
   }
 
-  /// Mengambil seluruh daftar kategori dari API publik (`GET /public/categories?per_page=100`).
+  /// [BACA DATA] Mengambil seluruh daftar kategori dari API publik (`GET /public/categories?per_page=100`).
   Future<void> _ambilKategori() async {
     try {
       final respon = await http
@@ -76,7 +76,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
     }
   }
 
-  /// Mengambil daftar peralatan dari API publik (`GET /public/items`) sesuai kata kunci & filter kategori.
+  /// [BACA DATA] Mengambil daftar peralatan dari API publik (`GET /public/items`) sesuai kata kunci & filter kategori.
   Future<void> _ambilItems() async {
     setState(() {
       _isLoading = true;

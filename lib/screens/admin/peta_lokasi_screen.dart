@@ -27,7 +27,7 @@ class _PetaLokasiScreenState extends State<PetaLokasiScreen> {
     _loadLocationHistory();
   }
 
-  /// Membaca list JSON string `login_location_history` dari `SharedPreferences` lalu mengubahnya menjadi List Map.
+  /// [BACA DATA] Membaca list JSON string `login_location_history` dari `SharedPreferences` lalu mengubahnya menjadi List Map.
   Future<void> _loadLocationHistory() async {
     final prefs = await SharedPreferences.getInstance();
     final rawList = prefs.getStringList('login_location_history') ?? [];
