@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../config/api_config.dart';
+import 'barang_admin_screen.dart';
 import 'kategori_admin_screen.dart';
 import 'peta_lokasi_screen.dart';
 
@@ -739,6 +740,19 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
           backgroundColor: Colors.indigo,
           foregroundColor: Colors.white,
           actions: [
+            // Tombol Kelola Barang (CRUD Barang)
+            IconButton(
+              tooltip: "Kelola Barang",
+              icon: const Icon(Icons.inventory_2_outlined),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const BarangAdminScreen(),
+                  ),
+                );
+              },
+            ),
             // Tombol Kelola Kategori (Tambah & Delete API kategori)
             IconButton(
               tooltip: "Kelola Kategori",
