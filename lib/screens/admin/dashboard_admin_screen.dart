@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../config/api_config.dart';
+import 'kategori_admin_screen.dart';
 import 'peta_lokasi_screen.dart';
 
 /// Halaman Dashboard Sirkulasi Staf (UC-04 & UC-05) dengan sistem 3 Tab: Pengajuan, Aktif, dan Riwayat.
@@ -723,16 +724,34 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Sirkulasi Admin", style: TextStyle(fontSize: 17)),
+              const Text(
+                "Sirkulasi Admin",
+                style: TextStyle(fontSize: 16),
+                overflow: TextOverflow.ellipsis,
+              ),
               Text(
                 "$_userName (${_userRole.toUpperCase()})",
                 style: const TextStyle(fontSize: 11, color: Colors.white70),
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
           backgroundColor: Colors.indigo,
           foregroundColor: Colors.white,
           actions: [
+            // Tombol Kelola Kategori (Tambah & Delete API kategori)
+            IconButton(
+              tooltip: "Kelola Kategori",
+              icon: const Icon(Icons.category_outlined),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const KategoriAdminScreen(),
+                  ),
+                );
+              },
+            ),
             // Tombol Lihat Peta Lokasi Login (UC-03)
             IconButton(
               tooltip: "Peta Lokasi Login",
